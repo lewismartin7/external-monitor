@@ -114,6 +114,31 @@ Confirm that the configured targets appear in the API and receive a recent check
 | Settings appear stale | Recreate the container to pick up the current config bind mount and environment. |
 | State fails to save | Confirm the data directory is writable by UID:GID 99:100 and check free space. |
 
+## Standard dev release runbook
+
+Use this runbook only when a release is explicitly requested for this app. Keep scope tight and stop immediately when blockers appear.
+
+1. Review the diff and release intent.
+2. Update this app's changelog only.
+3. Run required checks and report results briefly.
+4. Commit and push scoped dev-release changes.
+5. Deploy and verify the exact tested dev revision with rollback ready.
+
+Required rules:
+
+- No cross-project references.
+- No unrelated edits.
+- No skipped verification.
+- Flag blockers immediately.
+- Do not run dev→prod steps unless explicitly requested.
+
+Required release evidence to capture in the release output:
+
+- Exact commit SHA deployed to dev.
+- Checks run and summarized results.
+- Rollback-ready immutable image reference or equivalent rollback target.
+- Deployment verification output (health, status/API, and expected target checks).
+
 ## Upgrades
 
 Before updates, back up private config, environment, state and the current image identifier. On the intended host, apply the update:

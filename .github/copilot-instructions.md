@@ -12,4 +12,5 @@ Read [README](../README.md), [architecture](../docs/architecture.md), [operation
 - Config loads only at startup. Git/image updates do not update the private monitored target list. Env changes require container recreation; restart alone does not reload Compose environment.
 - Production operations are separately authorized work. Do not deploy, restart, send test mail, edit infrastructure or use host ownership commands during routine development.
 - Existing GitHub Actions tests/vets and publishes amd64 images on non-PR events. A push can publish an image; it does not update a remote container. Do not push as part of a documentation task.
+- For release work, follow [Standard dev release runbook](../docs/operations.md#standard-dev-release-runbook) only when explicitly requested. Do not run dev→prod steps unless explicitly requested.
 - Update related docs with contract changes. Report checks actually run and distinguish source review from live verification.
