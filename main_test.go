@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -265,4 +267,211 @@ func TestSendMailBoundsSMTPHandshakeDuration(t *testing.T) {
 		t.Fatalf("expected bounded SMTP session timeout, took %s", time.Since(start))
 	}
 	<-done
+}
+
+func TestUndeliveredDownAlertIsClearedWhenChecksRecoverBeforeThreshold(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) <= 2 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	var notifyCalls int
+	var downBodies []string
+	app := &App{
+		cfg:       Config{SiteName: "Example", EmailDisplayName: "Example Monitor", FailuresBeforeAlert: 2, SuccessesBeforeRecovery: 2, CertificateWarningDays: 14, Targets: []Target{{Name: "Example", URL: server.URL, ExpectedStatus: []int{http.StatusOK}}}},
+		client:    server.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: filepath.Join(t.TempDir(), "state.json"),
+		mailer: func(_ string, textBody, _ string) error {
+			notifyCalls++
+			downBodies = append(downBodies, textBody)
+			return errors.New("smtp down")
+		},
+	}
+
+	target := app.cfg.Targets[0]
+	app.check(target) // pending
+	app.check(target) // down, down notify fails
+	app.check(target) // success before recovery threshold; stale down pending should clear
+
+	if notifyCalls != 1 {
+		t.Fatalf("expected one DOWN notify attempt before success, got %d", notifyCalls)
+	}
+	if strings.Contains(downBodies[0], "failed 0 consecutive checks") || strings.Contains(downBodies[0], "HTTP 200") {
+		t.Fatalf("down alert body should describe failure details, got: %q", downBodies[0])
+	}
+
+	app.mu.RLock()
+	defer app.mu.RUnlock()
+	state := app.states[target.Name]
+	if state.StateAlertPending != "" {
+		t.Fatalf("expected stale DOWN pending alert cleared after success, got %q", state.StateAlertPending)
+	}
+	if state.Status != "down" {
+		t.Fatalf("expected to remain down until recovery threshold, got %q", state.Status)
+	}
+	if state.ConsecutiveFail != 0 || state.ConsecutiveOK != 1 {
+		t.Fatalf("unexpected counters after first success from down: fail=%d ok=%d", state.ConsecutiveFail, state.ConsecutiveOK)
+	}
+}
+
+func TestContinuedFailuresRetryDownUntilAcknowledged(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	var notifyCalls int
+	var bodies []string
+	app := &App{
+		cfg:       Config{SiteName: "Example", EmailDisplayName: "Example Monitor", FailuresBeforeAlert: 2, SuccessesBeforeRecovery: 2, CertificateWarningDays: 14, Targets: []Target{{Name: "Example", URL: server.URL, ExpectedStatus: []int{http.StatusOK}}}},
+		client:    server.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: filepath.Join(t.TempDir(), "state.json"),
+		mailer: func(_ string, textBody, _ string) error {
+			notifyCalls++
+			bodies = append(bodies, textBody)
+			if notifyCalls == 1 {
+				return errors.New("smtp temporary failure")
+			}
+			return nil
+		},
+	}
+
+	target := app.cfg.Targets[0]
+	app.check(target) // pending
+	app.check(target) // down, first notify fails
+	app.check(target) // continued failure, retry succeeds and acks
+	app.check(target) // continued failure, no duplicate down alert
+
+	if notifyCalls != 2 {
+		t.Fatalf("expected two DOWN notify attempts (retry once), got %d", notifyCalls)
+	}
+	for i, body := range bodies {
+		if strings.Contains(body, "HTTP 200") || strings.Contains(body, "failed 0 consecutive checks") {
+			t.Fatalf("unexpected contradictory DOWN body at attempt %d: %q", i+1, body)
+		}
+	}
+
+	app.mu.RLock()
+	defer app.mu.RUnlock()
+	state := app.states[target.Name]
+	if state.StateAlertPending != "" {
+		t.Fatalf("expected DOWN pending alert cleared after successful send, got %q", state.StateAlertPending)
+	}
+	if !state.DownAlertSent {
+		t.Fatal("expected DownAlertSent after successful DOWN notification")
+	}
+}
+
+func TestRecoveryAlertRequiresDeliveredDownAlert(t *testing.T) {
+	for _, tc := range []struct {
+		name                string
+		deliverDown         bool
+		wantRecoveredNotify bool
+	}{
+		{name: "delivered-down-sends-recovered", deliverDown: true, wantRecoveredNotify: true},
+		{name: "undelivered-down-does-not-send-recovered", deliverDown: false, wantRecoveredNotify: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if calls.Add(1) <= 2 {
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+			}))
+			defer server.Close()
+
+			var notifyBodies []string
+			app := &App{
+				cfg:       Config{SiteName: "Example", EmailDisplayName: "Example Monitor", FailuresBeforeAlert: 2, SuccessesBeforeRecovery: 2, CertificateWarningDays: 14, Targets: []Target{{Name: "Example", URL: server.URL, ExpectedStatus: []int{http.StatusOK}}}},
+				client:    server.Client(),
+				states:    map[string]*TargetState{},
+				stateFile: filepath.Join(t.TempDir(), "state.json"),
+				mailer: func(_ string, textBody, _ string) error {
+					notifyBodies = append(notifyBodies, textBody)
+					if strings.Contains(textBody, "failed") && !tc.deliverDown {
+						return errors.New("smtp down")
+					}
+					return nil
+				},
+			}
+
+			target := app.cfg.Targets[0]
+			app.check(target) // pending
+			app.check(target) // down
+			app.check(target) // success #1
+			app.check(target) // success #2 reaches recovery threshold
+
+			recoveredCount := 0
+			for _, body := range notifyBodies {
+				if strings.Contains(body, "recovered after") {
+					recoveredCount++
+				}
+			}
+			if tc.wantRecoveredNotify && recoveredCount != 1 {
+				t.Fatalf("expected recovered notify once, got %d", recoveredCount)
+			}
+			if !tc.wantRecoveredNotify && recoveredCount != 0 {
+				t.Fatalf("expected no recovered notify, got %d", recoveredCount)
+			}
+		})
+	}
+}
+
+func TestPendingDownAlertRetriesAfterRestartDuringContinuedFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	stateFile := filepath.Join(t.TempDir(), "state.json")
+	target := Target{Name: "Example", URL: server.URL, ExpectedStatus: []int{http.StatusOK}}
+	cfg := Config{SiteName: "Example", EmailDisplayName: "Example Monitor", FailuresBeforeAlert: 2, SuccessesBeforeRecovery: 2, CertificateWarningDays: 14, Targets: []Target{target}}
+
+	app1 := &App{
+		cfg:       cfg,
+		client:    server.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: stateFile,
+		mailer: func(_ string, _ string, _ string) error {
+			return errors.New("smtp down")
+		},
+	}
+	app1.check(target) // pending
+	app1.check(target) // down with pending DOWN (failed notify)
+
+	var notifyCalls int
+	app2 := &App{
+		cfg:       cfg,
+		client:    server.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: stateFile,
+		mailer: func(_ string, textBody, htmlBody string) error {
+			notifyCalls++
+			if !strings.Contains(textBody, "failed") || !strings.Contains(htmlBody, "Service unavailable") {
+				return fmt.Errorf("unexpected retry alert payload")
+			}
+			return nil
+		},
+	}
+	app2.loadState()
+	app2.check(target) // continued failure should retry pending DOWN and ack
+
+	if notifyCalls != 1 {
+		t.Fatalf("expected one DOWN retry after restart, got %d", notifyCalls)
+	}
+	app2.mu.RLock()
+	defer app2.mu.RUnlock()
+	state := app2.states[target.Name]
+	if state.StateAlertPending != "" {
+		t.Fatalf("expected pending DOWN cleared after successful retry, got %q", state.StateAlertPending)
+	}
 }

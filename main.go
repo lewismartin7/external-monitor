@@ -70,6 +70,7 @@ type App struct {
 	mu        sync.RWMutex
 	states    map[string]*TargetState
 	stateFile string
+	mailer    func(subject, textBody, htmlBody string) error
 }
 
 var smtpDialTimeout = 15 * time.Second
@@ -269,6 +270,9 @@ func (a *App) check(t Target) {
 			s.Status = "up"
 			s.LastChanged = time.Now()
 		}
+		if previous == "down" && s.StateAlertPending == "DOWN" && !s.DownAlertSent {
+			s.StateAlertPending = ""
+		}
 		if previous == "down" && s.ConsecutiveOK >= a.cfg.SuccessesBeforeRecovery {
 			s.Status = "up"
 			s.LastChanged = time.Now()
@@ -327,7 +331,11 @@ func (a *App) check(t Target) {
 
 func (a *App) notify(kind string, s TargetState, body string) error {
 	subject := fmt.Sprintf("%s: %s", a.cfg.SiteName, s.Name)
-	if err := a.sendMail(subject, body, renderAlertHTML(kind, a.cfg.SiteName, a.cfg.EmailDisplayName, s, body)); err != nil {
+	send := a.sendMail
+	if a.mailer != nil {
+		send = a.mailer
+	}
+	if err := send(subject, body, renderAlertHTML(kind, a.cfg.SiteName, a.cfg.EmailDisplayName, s, body)); err != nil {
 		log.Printf("email notification failed: %v", err)
 		return err
 	} else {
