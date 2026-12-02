@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -473,5 +475,216 @@ func TestPendingDownAlertRetriesAfterRestartDuringContinuedFailure(t *testing.T)
 	state := app2.states[target.Name]
 	if state.StateAlertPending != "" {
 		t.Fatalf("expected pending DOWN cleared after successful retry, got %q", state.StateAlertPending)
+	}
+}
+
+func TestHealthHandlerReturnsOK(t *testing.T) {
+	app := &App{}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	app.health(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200, got %d", rec.Code)
+	}
+	if rec.Header().Get("Content-Type") != "text/plain" {
+		t.Fatalf("expected text/plain content type, got %q", rec.Header().Get("Content-Type"))
+	}
+	if rec.Body.String() != "ok\n" {
+		t.Fatalf("unexpected health body: %q", rec.Body.String())
+	}
+}
+
+func TestStatusJSONReturnsSiteAndConfiguredTargetOrder(t *testing.T) {
+	cfg := Config{
+		SiteName: "Example Site",
+		Targets: []Target{
+			{Name: "A", URL: "https://a.example.com", ExpectedStatus: []int{200}},
+			{Name: "B", URL: "https://b.example.com", ExpectedStatus: []int{200}},
+		},
+	}
+	app := &App{
+		cfg: cfg,
+		states: map[string]*TargetState{
+			"A": {Name: "A", URL: "https://a.example.com", Status: "up", Detail: "HTTP 200"},
+		},
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	app.statusJSON(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200, got %d", rec.Code)
+	}
+	if rec.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("expected application/json content type, got %q", rec.Header().Get("Content-Type"))
+	}
+	var payload struct {
+		SiteName string        `json:"site_name"`
+		Targets  []TargetState `json:"targets"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("status json unmarshal failed: %v", err)
+	}
+	if payload.SiteName != "Example Site" {
+		t.Fatalf("unexpected site name %q", payload.SiteName)
+	}
+	if len(payload.Targets) != 2 {
+		t.Fatalf("expected 2 targets, got %d", len(payload.Targets))
+	}
+	if payload.Targets[0].Name != "A" || payload.Targets[1].Name != "B" {
+		t.Fatalf("unexpected target order: %#v", payload.Targets)
+	}
+	if payload.Targets[1].Status != "unknown" {
+		t.Fatalf("expected missing state to default to unknown, got %q", payload.Targets[1].Status)
+	}
+}
+
+func TestDashboardHandlerRootAndNotFound(t *testing.T) {
+	app := &App{
+		cfg: Config{
+			SiteName: "Example",
+			Targets:  []Target{{Name: `<script>alert("x")</script>`, URL: "https://example.com", ExpectedStatus: []int{200}}},
+		},
+		states: map[string]*TargetState{},
+	}
+
+	notFoundRec := httptest.NewRecorder()
+	notFoundReq := httptest.NewRequest(http.MethodGet, "/not-found", nil)
+	app.dashboard(notFoundRec, notFoundReq)
+	if notFoundRec.Code != http.StatusNotFound {
+		t.Fatalf("expected HTTP 404 for non-root dashboard path, got %d", notFoundRec.Code)
+	}
+
+	rootRec := httptest.NewRecorder()
+	rootReq := httptest.NewRequest(http.MethodGet, "/", nil)
+	app.dashboard(rootRec, rootReq)
+	if rootRec.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for root dashboard path, got %d", rootRec.Code)
+	}
+	body := rootRec.Body.String()
+	if !strings.Contains(body, "&lt;script&gt;alert(&#34;x&#34;)&lt;/script&gt;") {
+		t.Fatal("expected dashboard output to escape target name")
+	}
+}
+
+func TestCertificateWarningSendsOncePerCertificateDate(t *testing.T) {
+	tlsServer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer tlsServer.Close()
+
+	target := Target{Name: "TLS Example", URL: tlsServer.URL, ExpectedStatus: []int{http.StatusOK}}
+	var notifyCalls int
+	app := &App{
+		cfg:       Config{SiteName: "Example", EmailDisplayName: "Example Monitor", FailuresBeforeAlert: 2, SuccessesBeforeRecovery: 2, CertificateWarningDays: 36500, Targets: []Target{target}},
+		client:    tlsServer.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: filepath.Join(t.TempDir(), "state.json"),
+		mailer: func(_ string, textBody, htmlBody string) error {
+			notifyCalls++
+			if !strings.Contains(textBody, "expires on") || !strings.Contains(htmlBody, "Certificate expires soon") {
+				return fmt.Errorf("unexpected certificate alert content")
+			}
+			return nil
+		},
+	}
+
+	app.check(target)
+	app.check(target)
+	if notifyCalls != 1 {
+		t.Fatalf("expected one certificate warning for same cert date, got %d", notifyCalls)
+	}
+
+	app.mu.RLock()
+	defer app.mu.RUnlock()
+	state := app.states[target.Name]
+	if state.CertWarnedFor == "" {
+		t.Fatal("expected certificate warning ack key to be recorded")
+	}
+	if state.CertAlertPending != "" {
+		t.Fatalf("expected no pending certificate alert after successful send, got %q", state.CertAlertPending)
+	}
+}
+
+func TestCertificateWarningStatePersistsAcrossRestart(t *testing.T) {
+	tlsServer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer tlsServer.Close()
+
+	stateFile := filepath.Join(t.TempDir(), "state.json")
+	target := Target{Name: "TLS Example", URL: tlsServer.URL, ExpectedStatus: []int{http.StatusOK}}
+	cfg := Config{SiteName: "Example", EmailDisplayName: "Example Monitor", FailuresBeforeAlert: 2, SuccessesBeforeRecovery: 2, CertificateWarningDays: 36500, Targets: []Target{target}}
+
+	app1 := &App{
+		cfg:       cfg,
+		client:    tlsServer.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: stateFile,
+		mailer: func(_ string, _ string, _ string) error {
+			return nil
+		},
+	}
+	app1.check(target)
+
+	var notifyCalls int
+	app2 := &App{
+		cfg:       cfg,
+		client:    tlsServer.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: stateFile,
+		mailer: func(_ string, _ string, _ string) error {
+			notifyCalls++
+			return nil
+		},
+	}
+	app2.loadState()
+	app2.check(target)
+	if notifyCalls != 0 {
+		t.Fatalf("expected no duplicate cert warning after restart for same cert date, got %d", notifyCalls)
+	}
+}
+
+func TestConcurrentChecksPreserveConsistentState(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	target := Target{Name: "Concurrent", URL: server.URL, ExpectedStatus: []int{http.StatusOK}}
+	app := &App{
+		cfg:       Config{FailuresBeforeAlert: 3, SuccessesBeforeRecovery: 2, CertificateWarningDays: 14, Targets: []Target{target}},
+		client:    server.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: filepath.Join(t.TempDir(), "state.json"),
+	}
+
+	const attempts = 20
+	var wg sync.WaitGroup
+	wg.Add(attempts)
+	for i := 0; i < attempts; i++ {
+		go func() {
+			defer wg.Done()
+			app.check(target)
+		}()
+	}
+	wg.Wait()
+
+	app.mu.RLock()
+	defer app.mu.RUnlock()
+	state := app.states[target.Name]
+	if state == nil {
+		t.Fatal("expected state after concurrent checks")
+	}
+	if state.Status != "up" {
+		t.Fatalf("expected up status after concurrent successful checks, got %q", state.Status)
+	}
+	if state.ConsecutiveFail != 0 {
+		t.Fatalf("expected zero consecutive failures, got %d", state.ConsecutiveFail)
+	}
+	if state.ConsecutiveOK != attempts {
+		t.Fatalf("expected %d consecutive successes, got %d", attempts, state.ConsecutiveOK)
 	}
 }

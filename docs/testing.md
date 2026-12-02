@@ -10,7 +10,7 @@ go vet ./...
 go test -race ./...
 ```
 
-The unit tests use temporary files and in-memory email rendering. They cover config defaults, invalid URL schemes, allowed status lookup, multipart email, escaped HTML, sender formatting, pending/down/recovered transitions, stale DOWN cancellation after successful probes, continued-failure retries, and restart retry behavior for pending DOWN alerts. HTTP handlers and certificate expiry still require manual checks.
+The unit tests use temporary files and in-memory email rendering. They cover config defaults, invalid URL schemes, allowed status lookup, multipart email, escaped HTML, sender formatting, HTTP handlers, pending/down/recovered transitions, stale DOWN cancellation after successful probes, continued-failure retries, and restart retry behavior for pending DOWN and certificate warnings. Certificate expiry edge cases and race detection still require targeted manual/CI checks.
 
 ## Test setup and data
 
