@@ -10,7 +10,7 @@ go vet ./...
 go test -race ./...
 ```
 
-The six unit tests use temporary files and in-memory email rendering. They cover config defaults, invalid URL schemes, allowed status lookup, multipart email, escaped HTML and sender formatting. Polling, HTTP handlers, SMTP retries, certificate expiry and persistence currently require manual checks.
+The unit tests use temporary files and in-memory email rendering. They cover config defaults, invalid URL schemes, allowed status lookup, multipart email, escaped HTML, sender formatting, and regression transitions for pending, down, and recovered target states. HTTP handlers, SMTP retries, certificate expiry and persistence still require manual checks.
 
 ## Test setup and data
 

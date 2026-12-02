@@ -1,9 +1,12 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -72,5 +75,122 @@ func TestFormatEmailAddress(t *testing.T) {
 	got := formatEmailAddress("Example Monitor", "monitor@example.com")
 	if got != `"Example Monitor" <monitor@example.com>` {
 		t.Fatalf("unexpected From header: %s", got)
+	}
+}
+
+func TestPendingReturnsToUpOnSuccessBeforeFailureThreshold(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	target := Target{Name: "Example", URL: server.URL, ExpectedStatus: []int{http.StatusOK}}
+	app := &App{
+		cfg:       Config{FailuresBeforeAlert: 3, SuccessesBeforeRecovery: 2, CertificateWarningDays: 14, Targets: []Target{target}},
+		client:    server.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: filepath.Join(t.TempDir(), "state.json"),
+	}
+
+	app.check(target)
+	app.check(target)
+
+	app.mu.RLock()
+	defer app.mu.RUnlock()
+	state := app.states[target.Name]
+	if state == nil {
+		t.Fatal("expected target state")
+	}
+	if state.Status != "up" {
+		t.Fatalf("expected up after success from pending, got %q", state.Status)
+	}
+	if state.ConsecutiveFail != 0 || state.ConsecutiveOK != 1 {
+		t.Fatalf("unexpected counters: fail=%d ok=%d", state.ConsecutiveFail, state.ConsecutiveOK)
+	}
+}
+
+func TestFailuresTransitionFromPendingToDownAtThreshold(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	target := Target{Name: "Example", URL: server.URL, ExpectedStatus: []int{http.StatusOK}}
+	app := &App{
+		cfg:       Config{FailuresBeforeAlert: 2, SuccessesBeforeRecovery: 2, CertificateWarningDays: 14, Targets: []Target{target}},
+		client:    server.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: filepath.Join(t.TempDir(), "state.json"),
+	}
+
+	app.check(target)
+	app.mu.RLock()
+	first := *app.states[target.Name]
+	app.mu.RUnlock()
+	if first.Status != "pending" {
+		t.Fatalf("expected pending after first failure, got %q", first.Status)
+	}
+
+	app.check(target)
+	app.mu.RLock()
+	defer app.mu.RUnlock()
+	second := app.states[target.Name]
+	if second.Status != "down" {
+		t.Fatalf("expected down at failure threshold, got %q", second.Status)
+	}
+	if second.StateAlertPending != "DOWN" {
+		t.Fatalf("expected pending DOWN alert, got %q", second.StateAlertPending)
+	}
+}
+
+func TestRecoveryTransitionsFromDownToUpAfterSuccessThreshold(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) <= 2 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	target := Target{Name: "Example", URL: server.URL, ExpectedStatus: []int{http.StatusOK}}
+	app := &App{
+		cfg:       Config{FailuresBeforeAlert: 2, SuccessesBeforeRecovery: 2, CertificateWarningDays: 14, Targets: []Target{target}},
+		client:    server.Client(),
+		states:    map[string]*TargetState{},
+		stateFile: filepath.Join(t.TempDir(), "state.json"),
+	}
+
+	app.check(target) // pending
+	app.check(target) // down
+
+	app.mu.Lock()
+	app.states[target.Name].DownAlertSent = true
+	app.states[target.Name].StateAlertPending = ""
+	app.mu.Unlock()
+
+	app.check(target) // success 1
+	app.mu.RLock()
+	third := *app.states[target.Name]
+	app.mu.RUnlock()
+	if third.Status != "down" {
+		t.Fatalf("expected still down before recovery threshold, got %q", third.Status)
+	}
+
+	app.check(target) // success 2 -> up
+	app.mu.RLock()
+	defer app.mu.RUnlock()
+	fourth := app.states[target.Name]
+	if fourth.Status != "up" {
+		t.Fatalf("expected up at recovery threshold, got %q", fourth.Status)
+	}
+	if fourth.StateAlertPending != "RECOVERED" {
+		t.Fatalf("expected pending RECOVERED alert, got %q", fourth.StateAlertPending)
 	}
 }

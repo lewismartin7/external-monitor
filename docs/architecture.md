@@ -26,9 +26,9 @@ Each target serializes its own checks and notifications. Different targets run c
 
 ## Alert state
 
-New targets start unknown. First success changes unknown to up. First failure changes unknown to pending; the configured consecutive failure threshold changes status to down and queues DOWN. Recovery from down requires the success threshold and queues RECOVERED only if a DOWN mail was acknowledged. Failed mail remains pending and is retried on later checks. Certificate warnings are keyed by expiry date (YYYY-MM-DD) and acknowledged only after mail succeeds.
+New targets start unknown. First success changes unknown to up. First failure changes unknown to pending; a later success from pending returns the target to up. The configured consecutive failure threshold changes status to down and queues DOWN. Recovery from down requires the success threshold and queues RECOVERED only if a DOWN mail was acknowledged. Failed mail remains pending and is retried on later checks. Certificate warnings are keyed by expiry date (YYYY-MM-DD) and acknowledged only after mail succeeds.
 
-Known edge case: pending does not explicitly become up on success before reaching down. Pending DOWN mail may also still be retried while successful checks have not yet reached the recovery threshold.
+Known edge case: pending DOWN mail may still be retried while successful checks have not yet reached the recovery threshold.
 
 ## Persistence and identity
 

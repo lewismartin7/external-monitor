@@ -262,7 +262,7 @@ func (a *App) check(t Target) {
 	if ok {
 		s.ConsecutiveFail = 0
 		s.ConsecutiveOK++
-		if previous == "unknown" {
+		if previous == "unknown" || previous == "pending" {
 			s.Status = "up"
 			s.LastChanged = time.Now()
 		}
