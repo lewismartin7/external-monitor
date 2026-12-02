@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.2 - 2026-12-02
+
+### Fixed
+- Prevented stale undelivered `DOWN` alerts from being retried after successful probes begin, avoiding contradictory outage emails with HTTP 200 details (#16).
+
+### Changed
+- Expanded automated test coverage for HTTP handlers, retry/recovery semantics, certificate warning behavior, persistence/restart paths, and concurrent checks (#12).
+- Standardized release-governance instructions in `ai-instructions.md`.
+
 ## v1.0.1 - 2026-12-02
 
 ### Fixed
