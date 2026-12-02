@@ -41,6 +41,11 @@ This file defines the baseline release governance standard for AI coding session
 - If deployment is managed outside this repo session (for example, external manager or manual gate), prepare release handoff + verification evidence here, then execute deployment only if/when allowed.
 - If unrelated in-progress changes exist, isolate release scope with a reviewed file list and commit only release-scoped changes.
 
+## Deployment routing
+
+- This repository does **not** deploy to Apollo through this release workflow.
+- Perform source validation and release evidence here; treat deployment as out-of-scope unless explicitly directed otherwise.
+
 ## Default verification path (unless blocked)
 
 Use a default step-5 verification path that uses:
