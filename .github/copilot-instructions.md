@@ -1,6 +1,6 @@
 # External Monitor repository instructions
 
-Read [README](../README.md), [architecture](../docs/architecture.md), [operations](../docs/operations.md), [testing](../docs/testing.md), and [to-do](../docs/todo.md) before changes.
+Read [README](../README.md), [architecture](../docs/architecture.md), [operations](../docs/operations.md), [testing](../docs/testing.md), and [GitHub Issues](https://github.com/lewismartin7/external-monitor/issues) before changes. GitHub Issues is the sole source for tracking work.
 
 - Keep the small Go standard-library implementation. The module and Docker build currently require Go 1.27.3. No third-party Go modules or frontend build exist.
 - Preserve independent HTTP(S) checks, configured status/text matching, failure/recovery thresholds, pending email retries, certificate warning acknowledgement and multipart escaped HTML/plain-text mail.

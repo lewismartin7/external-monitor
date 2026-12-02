@@ -24,7 +24,7 @@ Open the dashboard on the configured LAN address and port (8099 by default), the
 - [Operations](Project%20Docs/external-monitor/docs/operations.md) · installation, usage, configuration, updates, and recovery
 - [Architecture](Project%20Docs/external-monitor/docs/architecture.md) · components, data flows, and state
 - [Testing](Project%20Docs/external-monitor/docs/testing.md) · isolated fixtures and release criteria
-- [To-do](Project%20Docs/external-monitor/docs/todo.md) · active and future work
+- [GitHub Issues](https://github.com/lewismartin7/external-monitor/issues) · sole source for tracking work
 
 ## License
 
