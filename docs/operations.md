@@ -119,10 +119,17 @@ Confirm that the configured targets appear in the API and receive a recent check
 Use this runbook only when a release is explicitly requested for this app. Keep scope tight and stop immediately when blockers appear.
 
 1. Review the diff and release intent.
-2. Update this app's changelog only.
-3. Run required checks and report results briefly.
-4. Commit and push scoped dev-release changes.
-5. Deploy and verify the exact tested dev revision with rollback ready.
+2. Release scope and source of truth: include all intended dev-checkout release
+   work for this repository (not just one file). Verify the exact revision and
+   image identity being released (commit SHA plus image tag/digest), and ensure
+   checks were run against that same revision.
+3. Update this app's changelog only.
+4. Run required checks and report results briefly.
+5. Commit and push scoped dev-release changes.
+6. Deploy and verify the exact tested dev revision with rollback ready. Focus
+   only on releasing that revision and confirming service health plus rollback
+   readiness/evidence. Do not add product-specific operational workflows to
+   this step unless explicitly requested for that release.
 
 Required rules:
 
@@ -131,6 +138,8 @@ Required rules:
 - No skipped verification.
 - Flag blockers immediately.
 - Do not run dev→prod steps unless explicitly requested.
+- If deployment is managed outside this session, prepare release handoff and
+  verification evidence here, then execute deployment when allowed.
 
 Required release evidence to capture in the release output:
 
@@ -139,7 +148,7 @@ Required release evidence to capture in the release output:
 - Rollback-ready immutable image reference or equivalent rollback target.
 - Deployment verification output (health, status/API, and expected target checks).
 
-Default step-5 execution for this repository (use this path without prompting unless a blocker occurs):
+Default step-6 execution for this repository (use this path without prompting unless a blocker occurs):
 
 1. Deploy a temporary verification container from the exact tested immutable image tag for the release commit (`ghcr.io/lewismartin7/external-monitor:sha-<commit>`).
 2. Use disposable runtime inputs only:
