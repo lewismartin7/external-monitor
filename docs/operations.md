@@ -139,6 +139,20 @@ Required release evidence to capture in the release output:
 - Rollback-ready immutable image reference or equivalent rollback target.
 - Deployment verification output (health, status/API, and expected target checks).
 
+Default step-5 execution for this repository (use this path without prompting unless a blocker occurs):
+
+1. Deploy a temporary verification container from the exact tested immutable image tag for the release commit (`ghcr.io/lewismartin7/external-monitor:sha-<commit>`).
+2. Use disposable runtime inputs only:
+   - Temporary config file with a safe generic HTTPS target.
+   - SMTP disabled (`SMTP_HOST`, `SMTP_FROM`, `SMTP_TO` empty and `SEND_TEST_EMAIL_ON_START=false`).
+   - Temporary writable state directory owned by UID:GID `99:100`.
+3. Verify with:
+   - `curl --fail http://127.0.0.1:<temp-port>/healthz`
+   - `curl --fail http://127.0.0.1:<temp-port>/api/status`
+   - Container logs for startup/target-check behavior.
+4. Remove the temporary verification container and disposable files.
+5. If any blocker appears (no remote access, no Docker runtime, image pull failure, port conflict, verification failure), stop immediately and report the blocker.
+
 ## Upgrades
 
 Before updates, back up private config, environment, state and the current image identifier. On the intended host, apply the update:

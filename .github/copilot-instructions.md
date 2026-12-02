@@ -13,4 +13,5 @@ Read [README](../README.md), [architecture](../docs/architecture.md), [operation
 - Production operations are separately authorized work. Do not deploy, restart, send test mail, edit infrastructure or use host ownership commands during routine development.
 - Existing GitHub Actions tests/vets and publishes amd64 images on non-PR events. A push can publish an image; it does not update a remote container. Do not push as part of a documentation task.
 - For release work, follow [Standard dev release runbook](../docs/operations.md#standard-dev-release-runbook) only when explicitly requested. Do not run dev→prod steps unless explicitly requested.
+- For explicit release requests, run step 5 using the runbook's default temporary-container verification path without extra confirmation prompts; only prompt when a blocker prevents execution.
 - Update related docs with contract changes. Report checks actually run and distinguish source review from live verification.
