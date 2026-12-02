@@ -80,7 +80,7 @@ Unknown JSON fields are ignored. Target URLs have no host allowlist and must be 
 | TZ | America/Toronto in image/Compose; set desired operator timezone explicitly |
 | SMTP_HOST | Empty; SMTP server |
 | SMTP_PORT | 587; .env.example chooses 2525 |
-| SMTP_TLS | starttls; use starttls or implicit |
+| SMTP_TLS | starttls; use starttls or implicit (other values are rejected) |
 | SMTP_USERNAME / SMTP_PASSWORD | Empty; credentials; authentication attempted when username set |
 | SMTP_FROM | Empty; envelope sender |
 | SMTP_TO | Empty; comma-separated recipients, whitespace trimmed |

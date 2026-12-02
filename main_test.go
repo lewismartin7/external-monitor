@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -193,4 +194,75 @@ func TestRecoveryTransitionsFromDownToUpAfterSuccessThreshold(t *testing.T) {
 	if fourth.StateAlertPending != "RECOVERED" {
 		t.Fatalf("expected pending RECOVERED alert, got %q", fourth.StateAlertPending)
 	}
+}
+
+func TestSendMailRejectsUnsupportedTLSMode(t *testing.T) {
+	app := &App{
+		cfg: Config{EmailDisplayName: "Example Monitor"},
+		smtp: SMTPConfig{
+			Host:    "smtp.example.com",
+			Port:    "587",
+			TLSMode: "none",
+			From:    "monitor@example.com",
+			To:      []string{"owner@example.com"},
+		},
+	}
+
+	err := app.sendMail("Subject", "text", "<p>text</p>")
+	if err == nil || !strings.Contains(err.Error(), "unsupported SMTP_TLS mode") {
+		t.Fatalf("expected unsupported TLS mode error, got %v", err)
+	}
+}
+
+func TestSendMailBoundsSMTPHandshakeDuration(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		conn, acceptErr := ln.Accept()
+		if acceptErr != nil {
+			return
+		}
+		defer conn.Close()
+		time.Sleep(500 * time.Millisecond)
+	}()
+
+	originalDialTimeout := smtpDialTimeout
+	originalSessionTimeout := smtpSessionTimeout
+	smtpDialTimeout = 2 * time.Second
+	smtpSessionTimeout = 100 * time.Millisecond
+	defer func() {
+		smtpDialTimeout = originalDialTimeout
+		smtpSessionTimeout = originalSessionTimeout
+	}()
+
+	host, port, splitErr := net.SplitHostPort(ln.Addr().String())
+	if splitErr != nil {
+		t.Fatal(splitErr)
+	}
+	app := &App{
+		cfg: Config{EmailDisplayName: "Example Monitor"},
+		smtp: SMTPConfig{
+			Host:    host,
+			Port:    port,
+			TLSMode: "starttls",
+			From:    "monitor@example.com",
+			To:      []string{"owner@example.com"},
+		},
+	}
+
+	start := time.Now()
+	err = app.sendMail("Subject", "text", "<p>text</p>")
+	if err == nil {
+		t.Fatal("expected timeout error")
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("expected bounded SMTP session timeout, took %s", time.Since(start))
+	}
+	<-done
 }

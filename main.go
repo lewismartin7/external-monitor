@@ -72,6 +72,9 @@ type App struct {
 	stateFile string
 }
 
+var smtpDialTimeout = 15 * time.Second
+var smtpSessionTimeout = 30 * time.Second
+
 var dashboard = template.Must(template.New("dashboard").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{.SiteName}} monitor</title><style>
@@ -358,6 +361,9 @@ func (a *App) sendMail(subject, textBody, htmlBody string) error {
 	if c.Host == "" || c.From == "" || len(c.To) == 0 {
 		return errors.New("SMTP is not completely configured")
 	}
+	if c.TLSMode != "starttls" && c.TLSMode != "implicit" {
+		return fmt.Errorf("unsupported SMTP_TLS mode %q; use starttls or implicit", c.TLSMode)
+	}
 	if strings.ContainsAny(subject, "\r\n") || strings.ContainsAny(c.From, "\r\n") {
 		return errors.New("invalid email header")
 	}
@@ -376,16 +382,18 @@ func (a *App) sendMail(subject, textBody, htmlBody string) error {
 	err = nil
 	tlsCfg := &tls.Config{ServerName: c.Host, MinVersion: tls.VersionTLS12}
 	if c.TLSMode == "implicit" {
-		conn, dialErr := tls.Dial("tcp", addr, tlsCfg)
+		conn, dialErr := tls.DialWithDialer(&net.Dialer{Timeout: smtpDialTimeout}, "tcp", addr, tlsCfg)
 		if dialErr != nil {
 			return dialErr
 		}
+		_ = conn.SetDeadline(time.Now().Add(smtpSessionTimeout))
 		client, err = smtp.NewClient(conn, c.Host)
 	} else {
-		conn, dialErr := net.DialTimeout("tcp", addr, 15*time.Second)
+		conn, dialErr := net.DialTimeout("tcp", addr, smtpDialTimeout)
 		if dialErr != nil {
 			return dialErr
 		}
+		_ = conn.SetDeadline(time.Now().Add(smtpSessionTimeout))
 		client, err = smtp.NewClient(conn, c.Host)
 		if err == nil && c.TLSMode == "starttls" {
 			err = client.StartTLS(tlsCfg)

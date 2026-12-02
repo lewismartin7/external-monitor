@@ -56,6 +56,6 @@ Handlers do not restrict HTTP methods or authenticate clients. There are no muta
 
 ## Email delivery
 
-SMTP supports implicit TLS or STARTTLS with minimum TLS 1.2. Other mode strings take the unupgraded connection path; only the documented secure modes should be configured. Authentication uses smtp.PlainAuth when username is nonempty. Headers reject CR/LF in subject, sender and recipients; MIME uses quoted-printable text/plain and text/html alternatives. Presentation values are escaped.
+SMTP supports implicit TLS or STARTTLS with minimum TLS 1.2. Unsupported SMTP_TLS mode values are rejected when mail is sent. SMTP sessions are bounded by dial and per-session timeouts so a stalled mail server cannot hang notification attempts indefinitely. Authentication uses smtp.PlainAuth when username is nonempty. Headers reject CR/LF in subject, sender and recipients; MIME uses quoted-printable text/plain and text/html alternatives. Presentation values are escaped.
 
 See [Testing](Project%20Docs/external-monitor/docs/testing.md) for current coverage and release checks.
