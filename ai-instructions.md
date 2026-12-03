@@ -46,6 +46,12 @@ This file defines the baseline release governance standard for AI coding session
 - This repository does **not** deploy to Apollo through this release workflow.
 - Perform source validation and release evidence here; treat deployment as out-of-scope unless explicitly directed otherwise.
 
+## Release check-in behavior
+
+- A GitHub release should still be treated as a release candidate signal for tracking, but it does not enter an Observatory rollout path for this repository.
+- `git pull` in a local checkout alone is not a release rollout signal.
+- Any rollout path for this repository must be explicitly requested and separately authorized.
+
 ## Default verification path (unless blocked)
 
 Use a default step-5 verification path that uses:
