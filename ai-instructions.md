@@ -20,7 +20,7 @@ This file defines the baseline release governance standard for AI coding session
 3. **Post-CI release state for code changes.** After required checks pass for code changes, mark status as **release recommended** and wait for explicit user go-ahead.
 4. **Docs/process-only updates.** Documentation or process-only changes do not require a release unless explicitly requested.
 5. **Environment promotion gate.** Do not run any dev→prod promotion steps unless explicitly requested.
-
+6. **Fast release + gated install model.** Ship once release checks pass; security scanning/remediation can proceed on normal cadence. Installation remains gated by check + approval policy.
 ## Standard dev release runbook (execute only when explicitly requested)
 
 1. Review diff and release intent.
@@ -29,7 +29,7 @@ This file defines the baseline release governance standard for AI coding session
 4. Run required checks and report results briefly.
 5. Commit and push scoped dev-release changes.
 6. Deploy and verify the exact tested dev revision using the approved deployment path, with rollback ready. Focus on releasing that revision plus service-health and rollback-readiness evidence. Do not add extra product-specific operational workflows unless explicitly requested for that release.
-
+7. **Post-release verification is mandatory.** Surface and handle release-time verification errors in the same release flow. A release must not be reported complete while required verification is unresolved.
 ## Required release gates
 
 - **No tag or GitHub Release without explicit user release request.**
@@ -54,7 +54,7 @@ This file defines the baseline release governance standard for AI coding session
 
 ## Default verification path (unless blocked)
 
-Use a default step-5 verification path that uses:
+Use a default release verification path that uses:
 
 - Exact immutable artifact tied to the tested revision (for containerized apps, `sha-<commit>` image).
 - Temporary verification runtime (container or equivalent isolated runtime).
@@ -63,10 +63,10 @@ Use a default step-5 verification path that uses:
 - Health/status endpoint checks and logs (or repository-equivalent checks).
 - Cleanup of temporary verification resources.
 
+Do **not** require a brand-new container build for every release unless this repository's stricter rules explicitly require one. Reuse an already-built tested artifact when valid.
 ## Blocker rule
 
-If access, runtime, artifact availability, port binding, or verification fails: stop immediately and report blocker; do not continue release steps.
-
+If access, runtime, artifact availability, port binding, or verification fails: stop immediately and report blocker; do not continue release steps. Keep the release status as pending/blocked until resolved or explicitly rolled back.
 ## Required post-push reporting
 
 After any code push, always report:
@@ -83,9 +83,9 @@ On explicit release request, execute the full runbook and report:
 - Checks run and results
 - Rollback-ready immutable reference
 - Deployment verification output
+- Post-release verification outcome and any release-time errors/mitigations
 
 Only then create tag and GitHub Release when explicitly requested by user or required by that repo's approved release workflow.
-
 ## Adoption
 
 - Track runbook adoption in a GitHub issue with acceptance criteria.
