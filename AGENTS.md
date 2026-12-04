@@ -8,48 +8,46 @@ This file is the recognized, canonical instruction source for this repository's 
 - Do not recreate `docs/todo.md`.
 - Keep unrelated work untouched; stage/commit only the requested scope.
 
+## Development environment
+
+- Develop and run project checks in the Ubuntu VM named **Sandbox**. Keep working clones under `~/src/<owner>/<repo>` and separate from production data and application directories.
+- Use `dev` for development and release preparation when the repository maintains a dedicated `dev` branch; otherwise follow its documented branch policy.
+- Use disposable test data. Follow this repository's runbooks for any deployment or host-specific operation; do not treat development access as authorization to change a deployed environment.
+
 ## Release governance
 
-1. Issue work, commits, pushes, and CI are not releases.
-2. All non-documentation changes are release-bound: document them in this app's changelog and follow this repository's release process. Documentation/process-only changes do not need a release unless explicitly requested.
-3. During development, clearly state whether a release is needed. For docs/process-only work say **Release not needed — documentation/process-only change**. For code/behavior/runtime/configuration changes say **Release needed**; after required checks pass, say **Release recommended** and wait for an explicit user release request.
-4. Never create a tag or GitHub Release without an explicit user release request. Repository convention or CI is not authorization.
-5. Never run dev-to-production promotion unless explicitly requested.
-6. Once the app's own release checks pass and the user explicitly triggers the release, deploy it to this repository's standard target and verify that revision is running. Apollo-targeted apps go to Apollo, except NL Rivers and Pharmacy Lens, whose standard release target is dev; promoting either to production is a separate workflow requiring a separate explicit request. Observatory's scan/remediation happens afterward and does not gate deployment to the standard target.
+1. Issues, commits, pushes, merged pull requests, and CI runs are not releases.
+2. Record non-documentation changes in this app's changelog and run the repository's required checks. Documentation/process-only changes do not need an app release unless explicitly requested.
+3. Do not create a release tag, publish a GitHub Release, or publish a release image without an explicit user release request.
+4. Create and push a version tag that points to the exact tested commit from `dev` when this repository maintains that branch; otherwise use its documented release/source branch. Then publish the GitHub Release with matching release notes. For containerized apps, build and publish the GHCR image from that same commit and record its immutable digest; use the repository's documented artifact path for non-container projects.
+5. The shared release process ends with the GitHub Release and required artifacts published and handed off. Apollo installation, deployment, and live verification are separate operations and must follow their own repository-specific runbook and authorization.
+6. Project runbooks may specify artifact formats and separate validation or deployment procedures; they cannot make a release request authorize Apollo installation, deployment, or promotion.
 
 ## Standard app release workflow
 
 ### Development and release preparation
 
-1. Review the complete intended diff and release intent, including all intended dev-checkout work. Identify the exact source revision and applicable artifact/image identity; ensure required checks correspond to that revision. Reuse an already-built artifact if valid; do not require a new container build solely for each release.
-2. Update the changelog for this app only.
-3. Run required checks and briefly report exact results.
-4. Commit and push only scoped changes. Report the commit SHA and CI/check status. If the user has not explicitly requested a release, state **Release recommended; release not performed, awaiting explicit user release request** for code/behavior/runtime/configuration changes, or **Release not needed — documentation/process-only change** for documentation/process-only work; stop before tagging, publishing, or deployment.
+1. Review the intended changes and exact source revision; ensure required checks apply to that revision.
+2. Update this app's changelog only.
+3. Run required checks and report exact results.
+4. Commit and push only scoped changes. Report the commit SHA and CI/check status. Without an explicit release request, stop before tagging or publishing and state that the release was not performed.
 
 ### After explicit release request
 
-5. Create/publish the requested tag or GitHub Release and make the app artifact available. Publishing is not installation/deployment.
-6. For Apollo-targeted apps other than NL Rivers and Pharmacy Lens, deploy the published release to Apollo through the repository's approved path and verify the exact deployed revision/artifact and service health. For NL Rivers and Pharmacy Lens, deploy the standard release to dev and verify it; production promotion is a separate documented process requiring a separate explicit request. Observatory scans after the standard deployment as time permits and may remediate images; scanning or approval does not gate that deployment. For apps without an Apollo target, use their documented release path.
-7. Treat Observatory scanning and CVE remediation as post-release follow-up. For containers in Observatory's scope, later image remediation follows its normal exact-image checks and approval, or an explicitly saved per-container automatic policy. Track findings in an issue with evidence and remediation status; record the link and resolution/status in release documentation. Pending scanning or remediation does not make the standard release pending. For NL Rivers and Pharmacy Lens, production promotion remains a separate app-controlled release.
-8. If release work discovers an issue that blocks safe publication or deployment, create a GitHub issue with evidence and acceptance criteria; stop or roll back the affected release and keep it pending until resolved. Non-blocking issues and later Observatory scan findings must also be tracked, but do not delay the initial deployment. Add issue links and resolution/status to release documentation/evidence.
-## Deployment routing
+5. Create and push the requested version tag at the exact tested commit, then publish the GitHub Release from that tag.
+6. For containerized projects, build and push the matching image to GHCR. Record the source SHA, release tag, image reference and immutable digest, and check results in the handoff.
+7. For apps without a container image, publish the repository's documented release artifacts and include their references in the handoff.
+8. A release request authorizes GitHub/GHCR publication only. It never authorizes Apollo installation, deployment, live verification, or promotion; require a separate explicit request and follow the applicable runbook. If publication or an artifact check is blocked, report the exact blocker and do not claim release completion.
 
-- This repository has no Apollo deployment path. Follow its repo-specific CI/artifact publication process; publishing an image does not deploy a running service.
-- Do not invent an Observatory deployment route unless an authorized one is established and documented.
 
-## Verification and blockers
+## Release reporting
 
-- Use the repository's required checks and approved post-deployment verification path. Verify the exact released/deployed SHA or revision and service health; for containerized apps verify the matching immutable artifact where applicable.
-- Do not force a new image build solely to satisfy release verification. Use temporary/disposable runtime and state when the repo supports it; disable notifications/email during tests where applicable; check health/status and logs (or repo-equivalent evidence), then clean up temporary resources.
-- Post-deployment verification is required. Surface and resolve deployment verification errors, or roll back, before reporting the initial release as successful.
-- If access, runtime, artifact availability, port binding, or deployment verification blocks the initial release, stop that step and report the blocker. Do not claim deployment success. Track follow-up issues and retain the release status as pending/blocked until deployment is verified or explicitly rolled back. Observatory scan/remediation timing is not an initial-release blocker.
-- After any code push, report the commit SHA and CI/check status, and whether a release is needed: for code/behavior/runtime/configuration changes, state **Release recommended; release not performed, awaiting explicit user release request** unless explicitly requested; for documentation/process-only changes, state **Release not needed — documentation/process-only change**.
-- On release completion, report the deployed revision/artifact, checks/results, rollback target, deployment verification, and release-discovered issues with their resolution/status. Report Observatory scan/remediation separately; pending scans do not make a verified Apollo release incomplete.
-
+Report the source commit, release tag, published artifact references and image digest where applicable, checks performed, and any blocker. Report an Apollo installation only when it was performed and verified under its separate process.
 ## Adoption
 
 - Track release-workflow adoption in a GitHub issue with acceptance criteria.
 - Keep the issue open until one real release completes the applicable end-to-end workflow.
+
 
 ## Migrated repository-specific guidance
 

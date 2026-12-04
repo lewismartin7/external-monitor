@@ -119,17 +119,12 @@ Confirm that the configured targets appear in the API and receive a recent check
 Use this runbook only when a release is explicitly requested for this app. Keep scope tight and stop immediately when blockers appear.
 
 1. Review the diff and release intent.
-2. Release scope and source of truth: include all intended dev-checkout release
-   work for this repository (not just one file). Verify the exact revision and
-   image identity being released (commit SHA plus image tag/digest), and ensure
-   checks were run against that same revision.
+2. Verify the exact source revision and ensure required checks apply to it.
 3. Update this app's changelog only.
 4. Run required checks and report results briefly.
-5. Commit and push scoped dev-release changes.
-6. Deploy and verify the exact tested dev revision with rollback ready. Focus
-   only on releasing that revision and confirming service health plus rollback
-   readiness/evidence. Do not add product-specific operational workflows to
-   this step unless explicitly requested for that release.
+5. Commit and push scoped changes; record the exact tested commit SHA.
+6. Build the image from that commit with the immutable `sha-<commit>` tag and run the Sandbox-only disposable verification below.
+7. After checks pass, publish the matching GHCR image and GitHub Release from the tested commit. Record the image digest, tag, checks and artifact references in the handoff. This completes release publication; it does not authorize Apollo installation or deployment.
 
 Required rules:
 
@@ -137,20 +132,14 @@ Required rules:
 - No unrelated edits.
 - No skipped verification.
 - Flag blockers immediately.
-- Do not run dev→prod steps unless explicitly requested.
-- If deployment is managed outside this session, prepare release handoff and
-  verification evidence here, then execute deployment when allowed.
+- Do not run dev-to-production promotion unless separately explicitly requested.
+- Deployment, including a dev deployment, requires its own explicit request and runbook. If another operator owns deployment, provide a separate deployment handoff only after that request.
 
-Required release evidence to capture in the release output:
+### Sandbox-only artifact verification
 
-- Exact commit SHA deployed to dev.
-- Checks run and summarized results.
-- Rollback-ready immutable image reference or equivalent rollback target.
-- Deployment verification output (health, status/API, and expected target checks).
+This disposable container check is a local release check, not an Apollo deployment. Run it in the Sandbox against the exact tested image; never run it on Apollo as part of Git release publication.
 
-Default step-6 execution for this repository (use this path without prompting unless a blocker occurs):
-
-1. Deploy a temporary verification container from the exact tested immutable image tag for the release commit (`ghcr.io/lewismartin7/external-monitor:sha-<commit>`).
+1. Start a temporary verification container from `ghcr.io/lewismartin7/external-monitor:sha-<commit>`.
 2. Use disposable runtime inputs only:
    - Temporary config file with a safe generic HTTPS target.
    - SMTP disabled (`SMTP_HOST`, `SMTP_FROM`, `SMTP_TO` empty and `SEND_TEST_EMAIL_ON_START=false`).
@@ -160,8 +149,7 @@ Default step-6 execution for this repository (use this path without prompting un
    - `curl --fail http://127.0.0.1:<temp-port>/api/status`
    - Container logs for startup/target-check behavior.
 4. Remove the temporary verification container and disposable files.
-5. If any blocker appears (no remote access, no Docker runtime, image pull failure, port conflict, verification failure), stop immediately and report the blocker.
-
+5. If any blocker appears (no Docker runtime, image build/pull failure, port conflict, verification failure), stop immediately and report the blocker.
 ## Upgrades
 
 Before updates, back up private config, environment, state and the current image identifier. On the intended host, apply the update:
