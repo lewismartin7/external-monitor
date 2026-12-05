@@ -7,7 +7,6 @@
 
 ### Changed
 - Expanded automated test coverage for HTTP handlers, retry/recovery semantics, certificate warning behavior, persistence/restart paths, and concurrent checks (#12).
-- Standardized release-governance instructions in `ai-instructions.md`.
 
 ## v1.0.1 - 2026-12-02
 
