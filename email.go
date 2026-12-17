@@ -114,7 +114,7 @@ func renderAlertHTML(kind, siteName, displayName string, state TargetState, mess
 <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #e5e7eb;border-radius:10px;overflow:hidden">
 %s%s%s%s%s%s
 </table></td></tr>
-<tr><td style="padding:18px 32px;background:#f9fafb;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:1.5">%s<br>Independent monitoring from a remote Unraid server.</td></tr>
+<tr><td style="padding:18px 32px;background:#f9fafb;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:1.5">%s<br>Independent monitoring from a separate host.</td></tr>
 </table></td></tr></table></body></html>`,
 		color, escape(displayName), escape(heading), softColor, color, color, escape(badgeLabel), formattedMessage,
 		emailRow("Service", escape(state.Name)),

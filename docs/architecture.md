@@ -2,7 +2,7 @@
 
 ## System boundaries
 
-Run External Monitor on a host independent of the services it checks so it can detect outages from outside their network. The monitor uses outbound DNS, HTTP(S), and SMTP. Its dashboard and status API are intended for a trusted LAN. See [Installation](Project%20Docs/external-monitor/docs/operations.md#installation) for the host and container settings.
+Run External Monitor on a host independent of the services it checks so it can detect outages from outside their network. The monitor uses outbound DNS, HTTP(S), and SMTP. Its dashboard and status API are intended for a trusted LAN. See [Installation](operations.md#installation) for the host and container settings.
 
 ## Source and dependencies
 
@@ -10,10 +10,10 @@ Run External Monitor on a host independent of the services it checks so it can d
 | --- | --- |
 | main.go | Configuration, polling, state transitions, SMTP transport, persistence and HTTP dashboard/API |
 | email.go | Multipart MIME construction, display-name formatting, escaped HTML alert presentation |
-| main_test.go | Six unit tests using temporary config files and in-memory email rendering |
-| go.mod | Module external-monitor; Go 1.27.3, standard library only |
+| main_test.go | Unit tests using temporary config/state files, in-memory email rendering and local HTTP fixtures |
+| go.mod | Module external-monitor; Go 1.27.5, standard library only |
 | config/config.example.json | Generic configuration example; not the active target list |
-| Dockerfile | Static Linux binary built with Go 1.27.3 Alpine; Alpine 3.22 runtime with CA roots and timezone data |
+| Dockerfile | Static Linux binary built with Go 1.27.5 Alpine; Alpine 3.22 runtime with CA roots and timezone data |
 | compose.yaml / compose.build.yaml | Published image deployment / local build override |
 | .github/workflows/container.yml | Test, vet, amd64 image build and conditional GHCR publishing |
 | .github/dependabot.yml | Weekly Actions and Docker dependency update checks |
@@ -58,4 +58,4 @@ Handlers do not restrict HTTP methods or authenticate clients. There are no muta
 
 SMTP supports implicit TLS or STARTTLS with minimum TLS 1.2. Unsupported SMTP_TLS mode values are rejected when mail is sent. SMTP sessions are bounded by dial and per-session timeouts so a stalled mail server cannot hang notification attempts indefinitely. Authentication uses smtp.PlainAuth when username is nonempty. Headers reject CR/LF in subject, sender and recipients; MIME uses quoted-printable text/plain and text/html alternatives. Presentation values are escaped.
 
-See [Testing](Project%20Docs/external-monitor/docs/testing.md) for current coverage and release checks.
+See [Testing](testing.md) for current coverage and release checks.
