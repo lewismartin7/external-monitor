@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Updated the Go toolchain and Docker build image to Go 1.27.5.
+- Made alert email footer and startup test email provider-neutral instead of naming a specific host platform or SMTP provider.
+
+### Fixed
+- Corrected broken relative documentation links and stale test-suite description.
+
 ## v1.0.2 - 2026-12-02
 
 ### Fixed

@@ -120,7 +120,7 @@ func main() {
 	app.loadState()
 
 	if strings.EqualFold(os.Getenv("SEND_TEST_EMAIL_ON_START"), "true") {
-		testState := TargetState{Name: "Email Delivery Test", URL: "SMTP2GO", Status: "up", Detail: "SMTP connection successful", LastChecked: time.Now()}
+		testState := TargetState{Name: "Email Delivery Test", URL: app.smtp.Host, Status: "up", Detail: "SMTP connection successful", LastChecked: time.Now()}
 		testText := "The external monitoring container started successfully. HTML email alerts and SMTP delivery are working."
 		if err := app.sendMail(cfg.SiteName+": "+testState.Name, testText, renderAlertHTML("TEST", cfg.SiteName, cfg.EmailDisplayName, testState, testText)); err != nil {
 			log.Printf("test email failed: %v", err)

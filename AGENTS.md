@@ -59,7 +59,7 @@ The following technical and product constraints were preserved from prior reposi
 
 Read [README](README.md), [architecture](docs/architecture.md), [operations](docs/operations.md), [testing](docs/testing.md), and [GitHub Issues](https://github.com/lewismartin7/external-monitor/issues) before changes. GitHub Issues is the sole source for tracking work.
 
-- Keep the small Go standard-library implementation. The module and Docker build currently require Go 1.27.3. No third-party Go modules or frontend build exist.
+- Keep the small Go standard-library implementation. The module and Docker build currently require Go 1.27.5. No third-party Go modules or frontend build exist.
 - Preserve independent HTTP(S) checks, configured status/text matching, failure/recovery thresholds, pending email retries, certificate warning acknowledgement and multipart escaped HTML/plain-text mail.
 - State is keyed by target name. Preserve alert counters and acknowledgement fields; plan backup, migration and rollback before changing persisted structures or identity rules.
 - Use a separate local checkout and disposable storage. Never read into examples, commit or overwrite private .env, config/config.json, data files, target lists, email previews or backups. Keep public examples generic.
