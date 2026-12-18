@@ -10,7 +10,7 @@ This file is the recognized, canonical instruction source for this repository's 
 
 ## Development environment
 
-- Develop and run project checks in the Ubuntu VM named **Sandbox**. Keep working clones under `~/src/<owner>/<repo>` and separate from production data and application directories.
+- Develop and run project checks in a Devin Cloud session or isolated local working clone. Keep clones separate from production data and application directories.
 - Use `dev` for development and release preparation when the repository maintains a dedicated `dev` branch; otherwise follow its documented branch policy.
 - Use disposable test data. Follow this repository's runbooks for any deployment or host-specific operation; do not treat development access as authorization to change a deployed environment.
 

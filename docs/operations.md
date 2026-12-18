@@ -123,7 +123,7 @@ Use this runbook only when a release is explicitly requested for this app. Keep 
 3. Update this app's changelog only.
 4. Run required checks and report results briefly.
 5. Commit and push scoped changes; record the exact tested commit SHA.
-6. Build the image from that commit with the immutable `sha-<commit>` tag and run the Sandbox-only disposable verification below.
+6. Build the image from that commit with the immutable `sha-<commit>` tag and run the disposable artifact verification below.
 7. After checks pass, publish the matching GHCR image and GitHub Release from the tested commit. Record the image digest, tag, checks and artifact references in the handoff. This completes release publication; it does not authorize Apollo installation or deployment.
 
 Required rules:
@@ -135,9 +135,9 @@ Required rules:
 - Do not run dev-to-production promotion unless separately explicitly requested.
 - Deployment, including a dev deployment, requires its own explicit request and runbook. If another operator owns deployment, provide a separate deployment handoff only after that request.
 
-### Sandbox-only artifact verification
+### Disposable artifact verification
 
-This disposable container check is a local release check, not an Apollo deployment. Run it in the Sandbox against the exact tested image; never run it on Apollo as part of Git release publication.
+This disposable container check is a local release check, not an Apollo deployment. Run it in a Devin Cloud session or isolated local development environment against the exact tested image; never run it on Apollo as part of Git release publication.
 
 1. Start a temporary verification container from `ghcr.io/lewismartin7/external-monitor:sha-<commit>`.
 2. Use disposable runtime inputs only:
