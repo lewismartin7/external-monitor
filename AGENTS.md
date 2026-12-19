@@ -40,6 +40,13 @@ This file is the recognized, canonical instruction source for this repository's 
 8. A release request authorizes GitHub/GHCR publication only. It never authorizes Apollo installation, deployment, live verification, or promotion; require a separate explicit request and follow the applicable runbook. If publication or an artifact check is blocked, report the exact blocker and do not claim release completion.
 
 
+## Dev Sandbox & Versioning Standards
+
+- **Sandbox Outpost workspace:** Development sessions run on the `dev-sandbox` Devin Outpost worker against the mounted `dev-sandbox` share. `~/dev-sandbox/repos/<repo>` and `~/src/<owner>/<repo>` resolve to the same canonical checkout—do not create duplicate clones.
+- **Version format:** All formal release tags, GitHub Releases, changelog headings, and final container image tags use UTC date format `vYYYY.MM.DD-rN` (for example, `v2026.12.19-r1`). Increment `rN` for each successful release on that UTC date; failed candidates do not consume a revision. Existing historical `v0.x.y` tags remain unchanged.
+- **Digest reuse & human approval:** Build and scan a release candidate once under a non-release candidate reference, open a release PR to the repository's production branch as final human approval, and apply the final `vYYYY.MM.DD-rN` tag to the exact tested commit and already-scanned immutable image digest (verify digest is unchanged; never rebuild after scanning). Record any merge commit in release evidence; if a merge alters source content, block finalization and build a new candidate.
+- **Ops boundary:** Final version tagging, GitHub Release publication, and Apollo deployment/promotion are separate, explicitly authorized Ops actions—never a side effect of Dev sessions, CI candidate builds, or PR merges.
+
 ## Release reporting
 
 Report the source commit, release tag, published artifact references and image digest where applicable, checks performed, and any blocker. Report an Apollo installation only when it was performed and verified under its separate process.
