@@ -86,6 +86,7 @@ Unknown JSON fields are ignored. Target URLs have no host allowlist and must be 
 | SMTP_TO | Empty; comma-separated recipients, whitespace trimmed |
 | SEND_TEST_EMAIL_ON_START | false unless value equals true case-insensitively |
 | DASHBOARD_BIND_IP / DASHBOARD_PORT | Compose interpolation only; defaults 0.0.0.0 / 8099 |
+| MONITOR_IMAGE | Compose image reference; defaults to `ghcr.io/lewismartin7/external-monitor:latest`. Set a commit-tagged `sha-<commit>` reference or digest in private `.env` when pinning an exact image. |
 
 Compose passes SMTP/TZ/test-mail variables; it does not pass host CONFIG_FILE, STATE_FILE or LISTEN_ADDR unless Compose is deliberately extended. Keep completed .env private. Changing it requires docker compose up -d to recreate with new environment; docker compose restart monitor alone does not apply environment changes.
 
@@ -167,7 +168,7 @@ The workflow runs test/vet and Buildx on pushes to main, v* tags, PRs targeting 
 
 ## Backup and restore
 
-Back up .env, config/config.json, data/state.json and any existing state.json.tmp to a restricted location outside this repository. Record the source revision, Compose files and deployed image digest/ID. Do not use a backup directory inside the Docker build context: current .dockerignore does not exclude all private backups/data. Never build with extra private artifacts present in the context.
+Back up .env, config/config.json, data/state.json and any existing state.json.tmp to a restricted location. Record the source revision, Compose files and deployed image digest/ID. The Docker build context excludes `.env*`, config, data, common backup directories, backup suffixes, temporary files, and state JSON files. Keep private backups outside the repository anyway, and review `.dockerignore` when adding new private artifact names or formats.
 
 For a consistent cold backup, arrange a monitoring maintenance window, stop only service monitor, copy the private files/data directory with permissions into an external timestamped backup, then start monitor again. Stopping creates a monitoring gap. A missing state file on first installation is normal.
 
@@ -175,6 +176,6 @@ Restore with monitor stopped: retain an external copy of the current files, rest
 
 ## Rollback
 
-Before deployment record docker inspect external-monitor --format '{{.Image}}' and preserve a usable immutable image reference (or save the image externally), plus the source revision and private backup. latest is mutable and is not a rollback reference.
+Before deployment record `docker inspect external-monitor --format '{{.Image}}'` and preserve a usable immutable image reference (or save the image externally), plus the source revision and private backup. `latest` is mutable and is not a rollback reference. For routine upgrades, set `MONITOR_IMAGE` to an immutable `sha-<commit>` tag or digest in private `.env`, then run `docker compose pull` and `docker compose up -d`. Omit it to retain the default `latest` behavior.
 
 To roll back in an maintenance window, stop monitor, restore the previous source/Compose and private files if their formats changed, select the recorded compatible image via an external Compose override, and run docker compose -f compose.yaml -f /secure/path/rollback.yaml up -d --force-recreate monitor. The override should set services.monitor.image to the retained immutable reference; use --pull never if relying on a locally saved image. Validate health/status and ownership. There is no automatic downgrade/migration support; never assume old code can read a newly changed state schema.
