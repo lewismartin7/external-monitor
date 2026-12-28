@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Defined target identity by name, preserving state for same-name URL changes and retaining removed target state for 30 days before cleanup (#13).
+
 ### Fixed
 - Logged state read and decode failures at startup while keeping a missing first-run state file quiet (#9).
 

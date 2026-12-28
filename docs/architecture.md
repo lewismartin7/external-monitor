@@ -37,11 +37,11 @@ STATE_FILE defaults to /data/state.json: a JSON object keyed by target name, val
 - name, url, status; consecutive_failures and consecutive_successes;
 - last_checked, last_changed, latency_ms, http_status, detail;
 - certificate_expires, certificate_warning_for;
-- state_alert_pending, certificate_alert_pending, down_alert_sent.
+- state_alert_pending, certificate_alert_pending, down_alert_sent, inactive_since.
 
 Time values use Go time.Time JSON encoding. Every check and mail acknowledgement marshals the entire map, writes a sibling .tmp file (0600), then renames it. The parent is created with 0700 when missing. This is replacement-based persistence, not a transactional database or fsync durability guarantee. Save failures are logged and do not stop monitoring. A missing state file is treated as a normal first-install condition; other read failures, invalid JSON, null state entries, and target-name/key mismatches are logged at startup. Invalid state is not loaded, so monitoring starts with an empty in-memory state and may lose persisted alert counters and acknowledgements until the file is restored.
 
-Renaming a target starts a new identity; removed names remain in saved state but are omitted from the API. Changing a URL under the same name preserves counters/alerts and the saved state's old URL because existing entries are not refreshed from config. There is no version field, cleanup policy or migration runner. Only one process may write a state file.
+Target names are identities. Renaming a target starts a fresh identity; the old name is treated as removed and its saved state is retained as inactive for 30 days, then purged on a later startup reconciliation. Removed targets are no longer checked or shown in the API, and do not generate alerts. If a name returns during retention, its saved state is reactivated. Changing a URL under the same name preserves counters, status, and alert acknowledgements while refreshing the saved URL from config. Only one process may write a state file.
 
 ## HTTP contracts
 

@@ -53,7 +53,7 @@ Open the dashboard at `http://DOCKER-HOST-LAN-IP:8099`. The dashboard and status
 
 Open the LAN dashboard to see each target’s status, last check, latency, and details. For a machine-readable view use **/api/status**. Use [Alert state](architecture.md#alert-state) to interpret pending, down, and recovery transitions.
 
-To add or update a target, edit the private **config/config.json**, validate the JSON, and run **docker compose up -d --force-recreate monitor**. Recreation reloads config even when an editor replaced the bind-mounted file. Choose target names deliberately because [saved state is keyed by name](architecture.md#persistence-and-identity).
+To add or update a target, edit the private **config/config.json**, validate the JSON, and run **docker compose up -d --force-recreate monitor**. Recreation reloads config even when an editor replaced the bind-mounted file. Choose target names deliberately because [saved state is keyed by name](architecture.md#persistence-and-identity). A URL edit under the same name preserves state; a rename starts fresh state and retains the old name's state for 30 days. Removing a target stops checks and alerts immediately; its saved state is purged after 30 days on startup reconciliation. Back up state before changing names or removing targets.
 
 ## Configuration
 

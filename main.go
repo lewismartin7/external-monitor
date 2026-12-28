@@ -56,6 +56,7 @@ type TargetState struct {
 	StateAlertPending string    `json:"state_alert_pending,omitempty"`
 	CertAlertPending  string    `json:"certificate_alert_pending,omitempty"`
 	DownAlertSent     bool      `json:"down_alert_sent,omitempty"`
+	InactiveSince     time.Time `json:"inactive_since,omitempty"`
 }
 
 type SMTPConfig struct {
@@ -118,6 +119,7 @@ func main() {
 		},
 	}
 	app.loadState()
+	app.reconcileTargets()
 
 	if strings.EqualFold(os.Getenv("SEND_TEST_EMAIL_ON_START"), "true") {
 		testState := TargetState{Name: "Email Delivery Test", URL: app.smtp.Host, Status: "up", Detail: "SMTP connection successful", LastChecked: time.Now()}
@@ -261,6 +263,8 @@ func (a *App) check(t Target) {
 		s = &TargetState{Name: t.Name, URL: t.URL, Status: "unknown"}
 		a.states[t.Name] = s
 	}
+	s.URL = t.URL
+	s.InactiveSince = time.Time{}
 	previous := s.Status
 	s.LastChecked, s.LatencyMS, s.HTTPStatus, s.Detail, s.CertExpires = time.Now(), time.Since(started).Milliseconds(), status, detail, certExpiry
 	if ok {
@@ -466,6 +470,43 @@ func (a *App) loadState() {
 		}
 	}
 	a.states = saved
+}
+
+const removedTargetRetention = 30 * 24 * time.Hour
+
+func (a *App) reconcileTargets() {
+	configured := make(map[string]string, len(a.cfg.Targets))
+	for _, target := range a.cfg.Targets {
+		configured[target.Name] = target.URL
+	}
+
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	changed := false
+	for name, state := range a.states {
+		if url, ok := configured[name]; ok {
+			if state.URL != url || !state.InactiveSince.IsZero() {
+				state.URL = url
+				state.InactiveSince = time.Time{}
+				changed = true
+			}
+			continue
+		}
+		if state.InactiveSince.IsZero() {
+			state.InactiveSince = now
+			changed = true
+			log.Printf("target %q removed from config; retaining saved state for 30 days", name)
+		}
+		if now.Sub(state.InactiveSince) >= removedTargetRetention {
+			delete(a.states, name)
+			changed = true
+			log.Printf("removed saved state for target %q after 30-day retention", name)
+		}
+	}
+	if changed {
+		a.saveStateLocked()
+	}
 }
 
 func (a *App) saveStateLocked() {
