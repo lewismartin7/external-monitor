@@ -534,6 +534,51 @@ func TestLoadStateIgnoresMissingFile(t *testing.T) {
 	}
 }
 
+func TestReconcileTargetsUpdatesURLAndRetainsInactiveState(t *testing.T) {
+	stateFile := filepath.Join(t.TempDir(), "state.json")
+	state := &TargetState{Name: "Kept", URL: "https://old.example.com", Status: "down", ConsecutiveFail: 4, StateAlertPending: "DOWN", DownAlertSent: true}
+	removed := &TargetState{Name: "Removed", URL: "https://removed.example.com", Status: "up"}
+	app := &App{
+		cfg:       Config{Targets: []Target{{Name: "Kept", URL: "https://new.example.com"}}},
+		states:    map[string]*TargetState{"Kept": state, "Removed": removed},
+		stateFile: stateFile,
+	}
+
+	app.reconcileTargets()
+	if state.URL != "https://new.example.com" || state.ConsecutiveFail != 4 || state.StateAlertPending != "DOWN" || !state.DownAlertSent {
+		t.Fatalf("URL reconciliation changed identity state unexpectedly: %+v", state)
+	}
+	if removed.InactiveSince.IsZero() {
+		t.Fatal("expected removed target to be marked inactive")
+	}
+
+	var saved map[string]*TargetState
+	b, err := os.ReadFile(stateFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved["Removed"].InactiveSince.IsZero() {
+		t.Fatal("expected inactive marker to persist")
+	}
+}
+
+func TestReconcileTargetsPurgesExpiredInactiveStateAndReactivatesConfiguredState(t *testing.T) {
+	expired := &TargetState{Name: "Expired", InactiveSince: time.Now().Add(-removedTargetRetention - time.Second)}
+	reactivated := &TargetState{Name: "Back", URL: "https://old.example.com", InactiveSince: time.Now().Add(-time.Hour), Status: "down", ConsecutiveFail: 2}
+	app := &App{cfg: Config{Targets: []Target{{Name: "Back", URL: "https://current.example.com"}}}, states: map[string]*TargetState{"Expired": expired, "Back": reactivated}, stateFile: filepath.Join(t.TempDir(), "state.json")}
+
+	app.reconcileTargets()
+	if _, ok := app.states["Expired"]; ok {
+		t.Fatal("expected expired inactive state to be removed")
+	}
+	if reactivated.URL != "https://current.example.com" || !reactivated.InactiveSince.IsZero() || reactivated.Status != "down" || reactivated.ConsecutiveFail != 2 {
+		t.Fatalf("expected configured target state to reactivate with history preserved: %+v", reactivated)
+	}
+}
+
 func TestHealthHandlerReturnsOK(t *testing.T) {
 	app := &App{}
 	rec := httptest.NewRecorder()
