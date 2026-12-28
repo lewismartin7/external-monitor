@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Changed
+- Made the Compose image reference configurable with `MONITOR_IMAGE` and expanded Docker build-context exclusions for private state and backups (#8).
+
+### Changed
 - Updated the Go toolchain and Docker build image to Go 1.27.5.
 - Made alert email footer and startup test email provider-neutral instead of naming a specific host platform or SMTP provider.
 

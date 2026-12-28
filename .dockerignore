@@ -1,5 +1,14 @@
 .git
 .env
+.env.*
 config
-README.md
+data
+backups
+backup
+*.bak
+*.backup
+*.old
+*.tmp
+state*.json
+*state*.json*
 compose.yaml
