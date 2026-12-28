@@ -10,7 +10,7 @@ This file is the recognized, canonical instruction source for this repository's 
 
 ## Development environment
 
-- Develop and run project checks in a Devin Cloud session or isolated local working clone. Keep clones separate from production data and application directories.
+- Develop and run project checks in an isolated working clone or worktree. Keep development data separate from production data and application directories.
 - Use `dev` for development and release preparation when the repository maintains a dedicated `dev` branch; otherwise follow its documented branch policy.
 - Use disposable test data. Follow this repository's runbooks for any deployment or host-specific operation; do not treat development access as authorization to change a deployed environment.
 
@@ -19,9 +19,9 @@ This file is the recognized, canonical instruction source for this repository's 
 1. Issues, commits, pushes, merged pull requests, and CI runs are not releases.
 2. Record non-documentation changes in this app's changelog and run the repository's required checks. Documentation/process-only changes do not need an app release unless explicitly requested.
 3. Do not create a release tag, publish a GitHub Release, or publish a release image without an explicit user release request.
-4. Create and push a version tag that points to the exact tested commit from `dev` when this repository maintains that branch; otherwise use its documented release/source branch. Then publish the GitHub Release with matching release notes. For containerized apps, build and publish the GHCR image from that same commit and record its immutable digest; use the repository's documented artifact path for non-container projects.
-5. The shared release process ends with the GitHub Release and required artifacts published and handed off. Apollo installation, deployment, and live verification are separate operations and must follow their own repository-specific runbook and authorization.
-6. Project runbooks may specify artifact formats and separate validation or deployment procedures; they cannot make a release request authorize Apollo installation, deployment, or promotion.
+4. Before any push, check the workflow at the intended revision for publication triggers. Confirm the reviewed source SHA, version and scope of approval. Stop if the source or approved artifact changes.
+5. Complete the release by publishing the GitHub Release and required artifacts. Deployment and live verification are separate operations and require their own authorization and runbook.
+6. Project runbooks may specify artifact formats and separate validation or deployment procedures; they cannot make a release request authorize deployment or promotion.
 
 ## Standard app release workflow
 
@@ -30,26 +30,25 @@ This file is the recognized, canonical instruction source for this repository's 
 1. Review the intended changes and exact source revision; ensure required checks apply to that revision.
 2. Update this app's changelog only.
 3. Run required checks and report exact results.
-4. Commit and push only scoped changes. Report the commit SHA and CI/check status. Without an explicit release request, stop before tagging or publishing and state that the release was not performed.
+4. When authorized, commit and push only scoped changes. Report the commit SHA and CI/check status. Without an explicit release request, stop before tagging or publishing and state that the release was not performed.
 
 ### After explicit release request
 
-5. Create and push the requested version tag at the exact tested commit, then publish the GitHub Release from that tag.
-6. For containerized projects, build and push the matching image to GHCR. Record the source SHA, release tag, image reference and immutable digest, and check results in the handoff.
-7. For apps without a container image, publish the repository's documented release artifacts and include their references in the handoff.
-8. A release request authorizes GitHub/GHCR publication only. It never authorizes Apollo installation, deployment, live verification, or promotion; require a separate explicit request and follow the applicable runbook. If publication or an artifact check is blocked, report the exact blocker and do not claim release completion.
+5. Review `.github/workflows/container.yml` before pushing. Main branch pushes can update `:latest`. Version tags and manual runs can also publish. Confirm the intended registry effects before triggering them.
+6. Verify Go tests and vet results. The workflow has no equivalent Trivy gate. Obtain scan evidence and check digest reuse requirements before release.
+7. Record the image digest and verify the GitHub Release separately. Do not assume a registry push created release notes.
+8. A release request authorizes publication only. It never authorizes deployment, live verification, or promotion; require a separate explicit request and follow the applicable runbook. If publication or an artifact check is blocked, report the exact blocker and do not claim release completion.
 
 
-## Dev Sandbox & Versioning Standards
+## Versioning Standards
 
-- **Sandbox Outpost workspace:** Development sessions run on the `dev-sandbox` Devin Outpost worker against the mounted `dev-sandbox` share. `~/dev-sandbox/repos/<repo>` and `~/src/<owner>/<repo>` resolve to the same canonical checkout—do not create duplicate clones.
 - **Version format:** All formal release tags, GitHub Releases, changelog headings, and final container image tags use UTC date format `vYYYY.MM.DD-rN` (for example, `v2026.12.19-r1`). Increment `rN` for each successful release on that UTC date; failed candidates do not consume a revision. Existing historical `v0.x.y` tags remain unchanged.
 - **Digest reuse & human approval:** Build and scan a release candidate once under a non-release candidate reference, open a release PR to the repository's production branch as final human approval, and apply the final `vYYYY.MM.DD-rN` tag to the exact tested commit and already-scanned immutable image digest (verify digest is unchanged; never rebuild after scanning). Record any merge commit in release evidence; if a merge alters source content, block finalization and build a new candidate.
-- **Ops boundary:** Final version tagging, GitHub Release publication, and Apollo deployment/promotion are separate, explicitly authorized Ops actions—never a side effect of Dev sessions, CI candidate builds, or PR merges.
+- **Operations boundary:** Final version tagging, GitHub Release publication, and deployment/promotion are separate, explicitly authorized operations—never a side effect of development sessions, CI candidate builds, or PR merges.
 
 ## Release reporting
 
-Report the source commit, release tag, published artifact references and image digest where applicable, checks performed, and any blocker. Report an Apollo installation only when it was performed and verified under its separate process.
+Report the source commit, release tag, published artifact references and image digest where applicable, checks performed, and any blocker. Report deployment only when it was performed and verified under its separate process.
 ## Adoption
 
 - Track release-workflow adoption in a GitHub issue with acceptance criteria.
@@ -58,7 +57,7 @@ Report the source commit, release tag, published artifact references and image d
 
 ## Migrated repository-specific guidance
 
-The following technical and product constraints were preserved from prior repository instructions. They remain applicable. Any older release sequencing that makes Observatory's pre-deployment scan, candidate check, or approval a prerequisite is superseded by the canonical release governance above; unrelated repository authorization and safety boundaries remain in force.
+The following technical and product constraints remain applicable alongside the release governance above.
 
 ### Preserved from `.github/copilot-instructions.md`
 
