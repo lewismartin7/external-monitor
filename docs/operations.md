@@ -7,7 +7,7 @@ Use Docker Engine with Compose v2 on an independent host that can reach your tar
 For a first installation, clone or download this repository into the intended Docker host's application-data directory. Do not overwrite existing private config or environment files:
 
 ```sh
-cd /mnt/user/appdata
+cd /path/to/application-data
 git clone https://github.com/lewismartin7/external-monitor.git
 cd external-monitor
 mkdir -p config data
@@ -125,7 +125,7 @@ Use this runbook only when a release is explicitly requested for this app. Keep 
 4. Run required checks and report results briefly.
 5. Commit and push scoped changes; record the exact tested commit SHA.
 6. Build the image from that commit with the immutable `sha-<commit>` tag and run the disposable artifact verification below.
-7. After checks pass, publish the matching GHCR image and GitHub Release from the tested commit. Record the image digest, tag, checks and artifact references in the handoff. This completes release publication; it does not authorize Apollo installation or deployment.
+7. After checks pass, publish the matching GHCR image and GitHub Release from the tested commit. Record the image digest, tag, checks and artifact references in the handoff. This completes release publication; it does not authorize installation or deployment.
 
 Required rules:
 
@@ -138,7 +138,7 @@ Required rules:
 
 ### Disposable artifact verification
 
-This disposable container check is a local release check, not an Apollo deployment. Run it in a Devin Cloud session or isolated local development environment against the exact tested image; never run it on Apollo as part of Git release publication.
+This disposable container check is a local release check, not a deployment. Run it in an isolated development environment against the exact tested image; do not run it on a production host as part of Git release publication.
 
 1. Start a temporary verification container from `ghcr.io/lewismartin7/external-monitor:sha-<commit>`.
 2. Use disposable runtime inputs only:
@@ -156,7 +156,7 @@ This disposable container check is a local release check, not an Apollo deployme
 Before updates, back up private config, environment, state and the current image identifier. On the intended host, apply the update:
 
 ```sh
-cd /mnt/user/appdata/external-monitor
+cd /path/to/application-data/external-monitor
 git pull --ff-only
 docker compose pull
 docker compose up -d
