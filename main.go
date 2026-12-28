@@ -441,12 +441,31 @@ func (a *App) sendMail(subject, textBody, htmlBody string) error {
 func (a *App) loadState() {
 	b, err := os.ReadFile(a.stateFile)
 	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			log.Printf("state read failed: %v", err)
+		}
 		return
 	}
 	var saved map[string]*TargetState
-	if json.Unmarshal(b, &saved) == nil {
-		a.states = saved
+	if err := json.Unmarshal(b, &saved); err != nil {
+		log.Printf("state decode failed: %v", err)
+		return
 	}
+	if saved == nil {
+		log.Printf("state decode failed: expected an object keyed by target name")
+		return
+	}
+	for name, state := range saved {
+		if state == nil {
+			log.Printf("state decode failed: target %q has a null state", name)
+			return
+		}
+		if name == "" || state.Name != name {
+			log.Printf("state decode failed: target key %q does not match state name %q", name, state.Name)
+			return
+		}
+	}
+	a.states = saved
 }
 
 func (a *App) saveStateLocked() {
