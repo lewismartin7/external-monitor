@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Logged state read and decode failures at startup while keeping a missing first-run state file quiet (#9).
+
 ### Changed
 - Made the Compose image reference configurable with `MONITOR_IMAGE` and expanded Docker build-context exclusions for private state and backups (#8).
 

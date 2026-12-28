@@ -39,7 +39,7 @@ STATE_FILE defaults to /data/state.json: a JSON object keyed by target name, val
 - certificate_expires, certificate_warning_for;
 - state_alert_pending, certificate_alert_pending, down_alert_sent.
 
-Time values use Go time.Time JSON encoding. Every check and mail acknowledgement marshals the entire map, writes a sibling .tmp file (0600), then renames it. The parent is created with 0700 when missing. This is replacement-based persistence, not a transactional database or fsync durability guarantee. Save failures are logged and do not stop monitoring. Read failures and invalid JSON are silently ignored at startup. Structurally unexpected but valid JSON is not comprehensively validated.
+Time values use Go time.Time JSON encoding. Every check and mail acknowledgement marshals the entire map, writes a sibling .tmp file (0600), then renames it. The parent is created with 0700 when missing. This is replacement-based persistence, not a transactional database or fsync durability guarantee. Save failures are logged and do not stop monitoring. A missing state file is treated as a normal first-install condition; other read failures, invalid JSON, null state entries, and target-name/key mismatches are logged at startup. Invalid state is not loaded, so monitoring starts with an empty in-memory state and may lose persisted alert counters and acknowledgements until the file is restored.
 
 Renaming a target starts a new identity; removed names remain in saved state but are omitted from the API. Changing a URL under the same name preserves counters/alerts and the saved state's old URL because existing entries are not refreshed from config. There is no version field, cleanup policy or migration runner. Only one process may write a state file.
 

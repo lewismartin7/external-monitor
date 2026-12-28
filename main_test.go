@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -475,6 +477,60 @@ func TestPendingDownAlertRetriesAfterRestartDuringContinuedFailure(t *testing.T)
 	state := app2.states[target.Name]
 	if state.StateAlertPending != "" {
 		t.Fatalf("expected pending DOWN cleared after successful retry, got %q", state.StateAlertPending)
+	}
+}
+
+func TestLoadStateReportsInvalidStateAndKeepsCurrentState(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		wantLog string
+	}{
+		{name: "malformed JSON", content: `{`, wantLog: "state decode failed"},
+		{name: "null state", content: `{"Example":null}`, wantLog: `target "Example" has a null state`},
+		{name: "mismatched target name", content: `{"Example":{"name":"Other"}}`, wantLog: `target key "Example" does not match state name "Other"`},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			stateFile := filepath.Join(t.TempDir(), "state.json")
+			if err := os.WriteFile(stateFile, []byte(tc.content), 0600); err != nil {
+				t.Fatal(err)
+			}
+			original := &TargetState{Name: "Existing", Status: "up"}
+			app := &App{stateFile: stateFile, states: map[string]*TargetState{"Existing": original}}
+
+			var logs bytes.Buffer
+			previousWriter := log.Writer()
+			log.SetOutput(&logs)
+			t.Cleanup(func() { log.SetOutput(previousWriter) })
+			app.loadState()
+
+			if !strings.Contains(logs.String(), tc.wantLog) {
+				t.Fatalf("expected log to contain %q, got %q", tc.wantLog, logs.String())
+			}
+			if app.states["Existing"] != original || len(app.states) != 1 {
+				t.Fatalf("invalid state replaced current state: %#v", app.states)
+			}
+		})
+	}
+}
+
+func TestLoadStateIgnoresMissingFile(t *testing.T) {
+	stateFile := filepath.Join(t.TempDir(), "missing-state.json")
+	app := &App{stateFile: stateFile, states: map[string]*TargetState{}}
+
+	var logs bytes.Buffer
+	previousWriter := log.Writer()
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(previousWriter) })
+	app.loadState()
+
+	if logs.Len() != 0 {
+		t.Fatalf("expected missing state file to be silent, got %q", logs.String())
+	}
+	if len(app.states) != 0 {
+		t.Fatalf("expected empty state, got %#v", app.states)
 	}
 }
 
