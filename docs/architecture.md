@@ -13,7 +13,7 @@ Run External Monitor on a host independent of the services it checks so it can d
 | main_test.go | Unit tests using temporary config/state files, in-memory email rendering and local HTTP fixtures |
 | go.mod | Module external-monitor; Go 1.27.5, standard library only |
 | config/config.example.json | Generic configuration example; not the active target list |
-| Dockerfile | Static Linux binary built with Go 1.27.5 Alpine; Alpine 3.22 runtime with CA roots and timezone data |
+| Dockerfile | Static Linux binary built with Go 1.27.5 Alpine; Alpine 3.25.1 runtime with CA roots and timezone data |
 | compose.yaml / compose.build.yaml | Published image deployment / local build override |
 | .github/workflows/container.yml | Test, vet, amd64 image build and conditional GHCR publishing |
 | .github/dependabot.yml | Weekly Actions and Docker dependency update checks |
