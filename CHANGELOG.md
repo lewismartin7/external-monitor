@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2026.12.28-r1 - 2026-12-28
+
 ### Changed
 - Defined target identity by name, preserving state for same-name URL changes and retaining removed target state for 30 days before cleanup (#13).
 
