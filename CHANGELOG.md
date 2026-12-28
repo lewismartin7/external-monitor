@@ -5,7 +5,7 @@
 ## v2026.12.28-r1 - 2026-12-28
 
 ### Changed
-- Updated the runtime image to Alpine 3.25.1 to include fixes for scanned BusyBox and OpenSSL vulnerabilities.
+- Updated the runtime image to Alpine 3.25.1 and required fixed BusyBox packages (1.38.0-r12 or newer).
 - Defined target identity by name, preserving state for same-name URL changes and retaining removed target state for 30 days before cleanup (#13).
 
 ### Fixed
