@@ -124,8 +124,8 @@ Use this runbook only when a release is explicitly requested for this app. Keep 
 3. Update this app's changelog only.
 4. Run required checks and report results briefly.
 5. Commit and push scoped changes; record the exact tested commit SHA.
-6. Build the image from that commit with the immutable `sha-<commit>` tag and run the disposable artifact verification below.
-7. After checks pass, publish the matching GHCR image and GitHub Release from the tested commit. Record the image digest, tag, checks and artifact references in the handoff. This completes release publication; it does not authorize installation or deployment.
+6. Build and scan the release candidate once under a non-release candidate tag. Record its immutable digest and run the disposable artifact verification below against that digest.
+7. After checks pass and the release PR is approved, apply the final image tag to the already-scanned digest without rebuilding. Create the Git version tag at the exact tested source commit and publish the GitHub Release from that tag. Record the source SHA, image digest, tag, checks and artifact references in the handoff. This completes release publication; it does not authorize installation or deployment.
 
 Required rules:
 
@@ -164,7 +164,7 @@ docker compose up -d
 
 Adjust the checkout path to match the host. Git pull updates source, Compose pull fetches images, and up applies them. Neither replaces the private monitored site list. For a config edit that may replace the bind-mounted file inode (for example sed -i), use docker compose up -d --force-recreate monitor after validating JSON. A simple restart reloads config only if the mount still references the updated file. Do not use line-number-based edits as a migration mechanism.
 
-The workflow runs test/vet and Buildx on pushes to main, v* tags, PRs targeting main and manual dispatch. Non-PR runs log in with GITHUB_TOKEN and publish GHCR images; PRs build without publishing. Tags include conditional latest, Git tag and sha metadata. Build platform is linux/amd64 only. No remote deployment step exists. A documentation push can trigger image publication. Fork migration must review permissions, package visibility, workflow triggers and Compose image coordinates before pushing.
+The workflow runs test/vet and Buildx on pushes to main, PRs targeting main and manual dispatch. Main pushes and manual runs publish GHCR images; PRs build without publishing. The workflow does not run on version tags, so a release can apply a final tag to the already-scanned digest without rebuilding it. Build platform is linux/amd64 only. No remote deployment step exists. A documentation push to main can trigger image publication. Fork migration must review permissions, package visibility, workflow triggers and Compose image coordinates before pushing.
 
 ## Backup and restore
 

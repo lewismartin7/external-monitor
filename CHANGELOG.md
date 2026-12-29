@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## v2026.12.28-r1 - 2026-12-28
+## v2026.12.29-r1 - 2026-12-29
 
 ### Changed
 - Updated the runtime image to Alpine 3.25.1 and required fixed BusyBox packages (1.38.0-r12 or newer).
