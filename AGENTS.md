@@ -4,6 +4,8 @@ This file is the recognized, canonical instruction source for this repository's 
 
 ## Task tracking
 
+Local development and checks do not require opening an issue or PR. Keep publication and deployment approvals separate.
+
 - Use GitHub Issues as the task tracker.
 - Do not recreate `docs/todo.md`.
 - Keep unrelated work untouched; stage/commit only the requested scope.
@@ -34,7 +36,7 @@ This file is the recognized, canonical instruction source for this repository's 
 
 ### After explicit release request
 
-5. Review `.github/workflows/container.yml` before pushing. Main branch pushes can update `:latest`. Version tags and manual runs can also publish. Confirm the intended registry effects before triggering them.
+5. Review `.github/workflows/container.yml` before pushing. Only an authorized manual dispatch on main publishes `:latest` and a SHA tag. Confirm the intended registry effects before triggering them.
 6. Verify Go tests and vet results. The workflow has no equivalent Trivy gate. Obtain scan evidence and check digest reuse requirements before release.
 7. Record the image digest and verify the GitHub Release separately. Do not assume a registry push created release notes.
 8. A release request authorizes publication only. It never authorizes deployment, live verification, or promotion; require a separate explicit request and follow the applicable runbook. If publication or an artifact check is blocked, report the exact blocker and do not claim release completion.
@@ -74,7 +76,7 @@ Read [README](README.md), [architecture](docs/architecture.md), [operations](doc
 - One process owns each state file. Mutex protection is in-process only. Do not add replicas against shared storage.
 - Config loads only at startup. Git/image updates do not update the private monitored target list. Env changes require container recreation; restart alone does not reload Compose environment.
 - Production operations are separately authorized work. Do not deploy, restart, send test mail, edit infrastructure or use host ownership commands during routine development.
-- Existing GitHub Actions tests/vets and publishes amd64 images on non-PR events. A push can publish an image; it does not update a remote container. Do not push as part of a documentation task.
+- Main pushes and pull requests run Go tests and vet. Manual dispatch on main also publishes an amd64 image. Deployment is separate. Do not push as part of a documentation task.
 - For release work, follow [Standard dev release runbook](docs/operations.md#standard-dev-release-runbook) only when explicitly requested. Do not run dev→prod steps unless explicitly requested.
 - For explicit release requests, run step 5 using the runbook's default temporary-container verification path without extra confirmation prompts; only prompt when a blocker prevents execution.
 - Update related docs with contract changes. Report checks actually run and distinguish source review from live verification.

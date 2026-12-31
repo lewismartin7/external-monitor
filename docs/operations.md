@@ -164,7 +164,7 @@ docker compose up -d
 
 Adjust the checkout path to match the host. Git pull updates source, Compose pull fetches images, and up applies them. Neither replaces the private monitored site list. For a config edit that may replace the bind-mounted file inode (for example sed -i), use docker compose up -d --force-recreate monitor after validating JSON. A simple restart reloads config only if the mount still references the updated file. Do not use line-number-based edits as a migration mechanism.
 
-The workflow runs test/vet and Buildx on pushes to main, PRs targeting main and manual dispatch. Main pushes and manual runs publish GHCR images; PRs build without publishing. The workflow does not run on version tags, so a release can apply a final tag to the already-scanned digest without rebuilding it. Build platform is linux/amd64 only. No remote deployment step exists. A documentation push to main can trigger image publication. Fork migration must review permissions, package visibility, workflow triggers and Compose image coordinates before pushing.
+Main pushes, PRs targeting main and manual dispatch run tests and vet. Only manual dispatch from main builds and publishes GHCR images after checks pass. The workflow does not run on version tags, so a release can apply a final tag to the already-scanned digest without rebuilding it. Build platform is linux/amd64 only. No remote deployment step exists. Fork migration must review permissions, package visibility, workflow triggers and Compose image coordinates before pushing.
 
 ## Backup and restore
 
